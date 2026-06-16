@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Pulse - Release Notes Tracker & Broadcaster</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Background glow elements -->
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+    <div class="glow-orb orb-3"></div>
+
+    <div class="app-container">
+        <!-- Sidebar / Header Banner -->
+        <header class="app-header">
+            <div class="header-main">
+                <div class="logo-area">
+                    <div class="logo-icon">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                    <div>
+                        <h1 class="app-title">BigQuery <span>Pulse</span></h1>
+                        <p class="app-subtitle">Real-time BigQuery release notes tracker & social broadcaster</p>
+                    </div>
+                </div>
+                
+                <div class="header-actions">
+                    <span id="last-updated" class="last-updated">Last updated: Never</span>
+                    <button id="refresh-btn" class="btn btn-primary btn-refresh" aria-label="Refresh release notes">
+                        <i id="refresh-icon" class="fa-solid fa-rotate-right"></i>
+                        <span>Refresh Notes</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Dashboard Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card" data-category="all">
+                    <div class="stat-icon all-icon"><i class="fa-solid fa-list-check"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-label">Total Updates</span>
+                        <h3 id="stat-all-count" class="stat-value">0</h3>
+                    </div>
+                </div>
+                <div class="stat-card" data-category="feature">
+                    <div class="stat-icon feature-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-label">Features</span>
+                        <h3 id="stat-feature-count" class="stat-value">0</h3>
+                    </div>
+                </div>
+                <div class="stat-card" data-category="issue">
+                    <div class="stat-icon issue-icon"><i class="fa-solid fa-bug"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-label">Issues</span>
+                        <h3 id="stat-issue-count" class="stat-value">0</h3>
+                    </div>
+                </div>
+                <div class="stat-card" data-category="deprecated">
+                    <div class="stat-icon deprecated-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <div class="stat-info">
+                        <span class="stat-label">Deprecated</span>
+                        <h3 id="stat-deprecated-count" class="stat-value">0</h3>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Filters and Search Controls -->
+        <section class="controls-section">
+            <div class="search-wrapper">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search updates (e.g., 'Gemini', 'partition', 'billing')..." aria-label="Search release notes">
+                <button id="clear-search-btn" class="clear-search-btn" aria-label="Clear search"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="filter-wrapper">
+                <span class="filter-label"><i class="fa-solid fa-sliders"></i> Filter:</span>
+                <div id="filter-pills" class="filter-pills">
+                    <button class="pill active" data-filter="all">All</button>
+                    <button class="pill" data-filter="Feature">Features</button>
+                    <button class="pill" data-filter="Issue">Issues</button>
+                    <button class="pill" data-filter="Change">Changes</button>
+                    <button class="pill" data-filter="Deprecated">Deprecated</button>
+                    <button class="pill" data-filter="Announcement">Announcements</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Feed List -->
+        <main class="feed-section">
+            <!-- Loading Skeleton (Initial view) -->
+            <div id="loading-state" class="loading-state hidden">
+                <div class="skeleton-card">
+                    <div class="skeleton-header">
+                        <div class="skeleton-pill"></div>
+                        <div class="skeleton-date"></div>
+                    </div>
+                    <div class="skeleton-line line-1"></div>
+                    <div class="skeleton-line line-2"></div>
+                    <div class="skeleton-line line-3"></div>
+                </div>
+                <div class="skeleton-card">
+                    <div class="skeleton-header">
+                        <div class="skeleton-pill"></div>
+                        <div class="skeleton-date"></div>
+                    </div>
+                    <div class="skeleton-line line-1"></div>
+                    <div class="skeleton-line line-2"></div>
+                </div>
+                <div class="skeleton-card">
+                    <div class="skeleton-header">
+                        <div class="skeleton-pill"></div>
+                        <div class="skeleton-date"></div>
+                    </div>
+                    <div class="skeleton-line line-1"></div>
+                    <div class="skeleton-line line-2"></div>
+                    <div class="skeleton-line line-3"></div>
+                </div>
+            </div>
+
+            <!-- Error State -->
+            <div id="error-state" class="error-state hidden">
+                <div class="error-icon">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3>Failed to load release notes</h3>
+                <p id="error-message">Google Cloud feed is currently unreachable. Please try again later.</p>
+                <button id="error-retry-btn" class="btn btn-secondary">
+                    <i class="fa-solid fa-rotate-right"></i> Try Again
+                </button>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state hidden">
+                <div class="empty-icon">
+                    <i class="fa-solid fa-square-minus"></i>
+                </div>
+                <h3>No matching release notes found</h3>
+                <p>Try refining your search terms or selecting a different category filter.</p>
+                <button id="reset-filters-btn" class="btn btn-secondary">Reset Search & Filters</button>
+            </div>
+
+            <!-- Feed list target -->
+            <div id="releases-list" class="releases-list">
+                <!-- JavaScript will dynamically render cards here -->
+            </div>
+        </main>
+
+        <footer class="app-footer">
+            <p>BigQuery Pulse &copy; 2026. Made with Flask &amp; Modern Vanilla CSS.</p>
+            <p class="footer-meta">Data sourced from official <a href="https://docs.cloud.google.com/feeds/bigquery-release-notes.xml" target="_blank" rel="noopener noreferrer">Google Cloud Feed <i class="fa-solid fa-arrow-up-right-from-square"></i></a></p>
+        </footer>
+    </div>
+
+    <!-- Twitter/X Share Glassmorphic Modal -->
+    <div id="tweet-modal" class="modal-overlay hidden" aria-hidden="true" role="dialog" aria-labelledby="modal-title">
+        <div class="modal-card">
+            <button id="tweet-close" class="modal-close-btn" aria-label="Close modal"><i class="fa-solid fa-xmark"></i></button>
+            
+            <div class="modal-header">
+                <i class="fa-brands fa-x-twitter modal-brand-icon"></i>
+                <h2 id="modal-title" class="modal-title">Compose Post</h2>
+            </div>
+            
+            <div class="modal-body">
+                <!-- X Post Composer UI Mockup -->
+                <div class="tweet-composer-box">
+                    <div class="composer-avatar-col">
+                        <div class="composer-avatar">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                    </div>
+                    <div class="composer-input-col">
+                        <div class="composer-handle">
+                            <span class="user-display-name">Developer Pulse</span>
+                            <span class="user-handle-name">@dev_pulse</span>
+                        </div>
+                        <textarea id="tweet-text" placeholder="What is happening?!" aria-label="Post content"></textarea>
+                        
+                        <!-- Mini Preview of the Link Attachment -->
+                        <div class="link-preview-box">
+                            <div class="link-preview-icon">
+                                <i class="fa-solid fa-bolt"></i>
+                            </div>
+                            <div class="link-preview-text">
+                                <div class="link-preview-title">BigQuery Release Notes</div>
+                                <div id="link-preview-desc" class="link-preview-desc">Click here to view official Google Cloud documentation for this release item.</div>
+                                <div id="link-preview-url" class="link-preview-url">cloud.google.com/bigquery</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <div class="char-count-wrapper">
+                    <svg class="progress-ring" width="36" height="36">
+                        <circle class="progress-ring__circle-bg" stroke="rgba(255,255,255,0.1)" stroke-width="3" fill="transparent" r="14" cx="18" cy="18"/>
+                        <circle id="char-progress-circle" class="progress-ring__circle" stroke="#6366f1" stroke-width="3" fill="transparent" r="14" cx="18" cy="18"/>
+                    </svg>
+                    <span id="char-counter" class="char-counter">0 / 280</span>
+                </div>
+                <button id="tweet-submit" class="btn btn-primary btn-tweet-post">
+                    <i class="fa-brands fa-x-twitter"></i> Post to X
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast hidden" role="alert">
+        <i id="toast-icon" class="fa-solid fa-check-circle"></i>
+        <span id="toast-message">Action successful!</span>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
